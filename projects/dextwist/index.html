@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DexTwist — Learning to twist a screwdriver</title>
+  <meta name="description" content="Explore how a simulated three-finger hand turns a screwdriver. Replay contact forces, test mass estimates and compare training strategies.">
+  <link rel="canonical" href="https://ypx19.github.io/projects/dextwist/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DexTwist — Learning to twist a screwdriver">
+  <meta property="og:description" content="Interactive MuJoCo replays of in-hand rotation, contact forces and mass estimation.">
+  <meta property="og:url" content="https://ypx19.github.io/projects/dextwist/">
+  <meta property="og:image" content="https://ypx19.github.io/projects/dextwist/pages/mass-sense/mass-30.jpg">
+  <meta property="og:image:alt" content="Three simulated fingers turning an orange screwdriver">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#080c10">
+  <link rel="stylesheet" href="pages/mass-sense/replay.css">
+  <link rel="stylesheet" href="pages/s4-tactile-contact/widget.css">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <script>if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');</script>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="mark" href="#top" aria-label="DexTwist home">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <g transform="rotate(-28 16 16)"><ellipse cx="16" cy="9" rx="11" ry="4.7"/><ellipse cx="16" cy="16" rx="11" ry="4.7"/><ellipse cx="16" cy="23" rx="11" ry="4.7"/></g>
+        </svg>DexTwist
+      </a>
+      <nav aria-label="Explore">
+        <a href="#mass-sense">Mass<span> sensing</span></a>
+        <a href="#s4-hand"><span>Contact </span>forces</a>
+        <a href="#stages">Curriculum</a>
+        <a href="#demos">Gallery</a>
+        <a href="#findings">Notes</a>
+      </nav>
+      <a class="home" href="/">Portfolio ↗</a>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap intro">
+        <div class="story">
+          <p class="label">In-hand manipulation</p>
+          <h1>Dex<em>Twist</em></h1>
+          <p>Can three fingers turn a screwdriver and tell how heavy it is?</p>
+          <p class="sub">A simulated hand learns to twist with the tip fixed in place. A separate model estimates mass from the motion and contact forces.</p>
+          <div class="actions">
+            <a href="#mass-sense">Mass sensing <span>↓</span></a>
+            <a href="#s4-hand">Explore forces <span>↘</span></a>
+          </div>
+        </div>
+        <figure>
+          <video id="hero" playsinline loop muted preload="none" poster="pages/mass-sense/mass-30.jpg"
+            aria-label="Three-finger grasp twisting a screwdriver in MuJoCo" src="pages/mass-sense/mass-30.mp4"></video>
+          <figcaption>
+            <button type="button" id="toggle" aria-label="Play preview" hidden>▶</button>
+            <span>MuJoCo &nbsp; / &nbsp; 3× mass</span>
+            <time>0.0 s</time>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+    <dl class="wrap results" aria-label="Selected results from two separate experiments">
+      <div><dt>Mean turns in 20 s</dt><dd>3.05</dd><small>Fixed tip · S4</small></div>
+      <div><dt>Successful trials</dt><dd>10 / 10</dd><small>Fixed tip · S4</small></div>
+      <div><dt>Mean mass error</dt><dd>2.78%</dd><small>Offline · 13 unseen masses</small></div>
+    </dl>
+    <section id="mass-sense" aria-labelledby="sense-title">
+      <div class="wrap">
+        <p class="label">Mass sensing</p>
+        <h2 id="sense-title">How heavy is the screwdriver?</h2>
+        <p class="sense-story">Pick a tool the estimator never saw in training. The controller always gets the same 2× mass cue.
+          Drag the timeline to compare the <b>estimate</b> with the dashed line marking the true mass.</p>
+        <div class="sense-player">
+          <div class="sense-film">
+            <video muted playsinline preload="metadata" poster="pages/mass-sense/mass-30.jpg"
+              aria-label="Recorded MuJoCo replay of a three-finger hand twisting a simulated screwdriver"></video>
+            <span>MuJoCo &nbsp; / &nbsp; S4 replay</span>
+          </div>
+          <div class="sense-panel">
+            <div class="sense-switch" role="group" aria-label="Select a held-out mass"></div>
+            <div class="sense-numbers">
+              <div>True mass<strong id="sense-true">3.00×</strong></div>
+              <div>Estimate now<strong id="sense-now">—</strong></div>
+            </div>
+            <canvas height="190" aria-label="Estimated mass in multiples of the baseline over 20 seconds; dashed line is the true mass" role="img"></canvas>
+            <div class="sense-controls">
+              <button id="sense-play" type="button" disabled>Play</button>
+              <input type="range" aria-label="Replay time" min="0" max="499" value="0" step="1" disabled />
+              <span id="sense-time">0.00 s</span>
+            </div>
+            <p id="sense-status" role="status">Loading replay…</p>
+            <button type="button" id="sense-dip" hidden>See the 3.8× miss at 3.72 s →</button>
+            <noscript>Enable JavaScript for playback or <a href="pages/mass-sense/mass-30.mp4">watch the 3× trial</a>.</noscript>
+          </div>
+        </div>
+        <p class="sense-story">The estimator trained on 1×, 2× and 4× tools. It starts every replay at 2.09×. As the fingers turn, the estimates diverge. Across five trials and
+          three predictor initializations, the <b>3×</b> tool averaged <b>2.98×</b>.
+          On 13 untrained masses between 1× and 4×, mean absolute percentage error was <b>2.78%</b>.</p>
+        <details>
+          <summary>What the model saw, and where it failed</summary>
+          <p>The S4 policy trained with a mass cue. We froze it and trained a separate MLP
+            offline on labeled 1×, 2× and 4× rollouts. It reads the last 16 steps (0.64 s) of
+            actions, simulated hand and tool state, contacts and rewards. No images or true mass
+            enter the predictor at test time. Its estimates never steer the hand.</p>
+          <p>Each replay shows one unsmoothed trial (seed 10004, model 2). The summary excludes
+            the first 16 steps and equally weights the 13 held-out points on a 0.2× grid,
+            five seeds each, three models per trajectory. At 3× the mean within-trial
+            standard deviation was 0.092×. At 3.8× one estimate fell to 1.43×.
+            Only one of 13 points met our strict stability target of SD below 0.05×.</p>
+          <p>These are mass multipliers in a fixed-tip simulation. Inertia and joint dynamics
+            vary with mass. The readout is clipped to [1×, 4×]. This tests interpolation,
+            not a physical scale, an isolated effect of actions, or adaptive control.</p>
+          <p><a href="pages/mass-sense/grid.csv" download>Grid results (CSV)</a> ·
+            <a href="pages/mass-sense/traces.json" download>Replay data (JSON)</a></p>
+        </details>
+      </div>
+    </section>
+    <section id="s4-hand" class="wrap">
+      <p class="label">Contact forces</p>
+      <h2>Where does the hand carry the load?</h2>
+      <p class="lead">Scrub through a 20-second fixed-tip trial. The hand map shows the normal force on each part in newtons. The controller only senses contact at the three fingertip rings, so it can miss loads farther down the fingers.</p>
+      <div id="s4-hand-root" aria-label="S4 contact force replay (seed 7000)"><p role="status">Loading force replay…</p></div>
+    </section>
+    <section id="stages" class="wrap">
+      <p class="label">Curriculum learning</p>
+      <h2>Does starting heavy help?</h2>
+      <p class="lead">Two policies each trained for one million PPO steps on a hinged rod. One started at the target mass. The other started 400 times heavier and gradually reached the target. Both faced the same 20 evaluations at the target mass.</p>
+      <div class="match">
+        <p>Direct training <strong>4 / 20</strong></p>
+        <p>Mass curriculum <strong>20 / 20</strong></p>
+      </div>
+      <video class="pair" controls playsinline preload="none" poster="media/ablation/side_by_side_seed1.jpg" src="media/ablation/side_by_side_seed1.mp4" aria-label="Direct training on the left and mass curriculum on the right, evaluation seed 1"></video>
+      <p class="caption">Seed 1 · Only the right-hand policy sustained rotation for 10 seconds. Mean rotation over all trials was 7,424° vs. 9,281°. This comparison uses one training seed and a hinge, unlike the fixed-tip trial above.</p>
+      <details>
+        <summary>More trials and individual views</summary>
+        <div class="compare">
+          <div><video controls playsinline preload="none" poster="media/ablation/side_by_side_seed0.jpg" src="media/ablation/side_by_side_seed0.mp4"></video>
+            <p>Seed 0 · Both pass (7,831° vs. 9,546°)</p></div>
+          <div><video controls playsinline preload="none" poster="media/ablation/side_by_side_seed2.jpg" src="media/ablation/side_by_side_seed2.mp4"></video>
+            <p>Seed 2 · Both pass (7,880° vs. 9,658°)</p></div>
+          <div><video controls playsinline preload="none" poster="media/ablation/without_curriculum_seed1.jpg" src="media/ablation/without_curriculum_seed1.mp4"></video>
+            <p>Seed 1 · Direct training</p></div>
+          <div><video controls playsinline preload="none" poster="media/ablation/with_curriculum_seed1.jpg" src="media/ablation/with_curriculum_seed1.mp4"></video>
+            <p>Seed 1 · Mass curriculum</p></div>
+        </div>
+      </details>
+    </section>
+    <section id="demos" class="wrap">
+      <p class="label">Video gallery</p>
+      <h2>From steady spins to lost grips</h2>
+      <p class="lead">Watch how a change in the pivot or stabilizing torque can turn a sustained twist into a fall.</p>
+        <div class="filters" role="group" aria-label="Filter demos">
+          <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="chip" type="button" data-filter="success" aria-pressed="false">Success</button>
+          <button class="chip" type="button" data-filter="partial" aria-pressed="false">Partial</button>
+          <button class="chip" type="button" data-filter="fail" aria-pressed="false">Failure</button>
+        </div>
+
+        <div class="gallery" id="gallery">
+          <article class="clip" data-tags="success">
+            <video controls playsinline preload="none" poster="media/palm-down-screwdriver-20s-seed7000.jpg" src="media/palm-down-screwdriver-20s-seed7000.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta"><h3>Palm-down screwdriver</h3><span class="badge badge-ok">success</span></div>
+              <p>20 seconds at the target mass with the tip position constrained. The hand is free to tilt the shaft.</p>
+            </div>
+          </article>
+          <article class="clip" data-tags="success">
+            <video controls playsinline preload="none" poster="media/success-revolute-a1-omega-hold.jpg" src="media/success-revolute-a1-omega-hold.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Revolute A1 — ω hold</h3>
+                <span class="badge badge-ok">success</span>
+              </div>
+              <p>Hinge-constrained rod; sustained high axial rate. DexScrew-track baseline that tip-connect should transfer from.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="success">
+            <video controls playsinline preload="none" poster="media/success-stage0-hanging-tip.jpg" src="media/success-stage0-hanging-tip.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Stage 0 hanging tip</h3>
+                <span class="badge badge-ok">success</span>
+              </div>
+              <p>Spherical tip connect above COM + early stabilizer stack. Shows large positive rotation is learnable under assist.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="success">
+            <video controls playsinline preload="none" poster="media/success-bottom-revolute-3touch.jpg" src="media/success-bottom-revolute-3touch.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Bottom revolute + 3-touch</h3>
+                <span class="badge badge-ok">success</span>
+              </div>
+              <p>Raised mount so rod spans finger plane; dense discrete contact + hard window. Full 500-step episodes, ~500°.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="partial">
+            <video controls playsinline preload="none" poster="media/partial-allegro-t00-flipped.jpg" src="media/partial-allegro-t00-flipped.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Flipped palm — tilt failure</h3>
+                <span class="badge badge-mid">partial</span>
+              </div>
+              <p>Uncut flipped T00 eval: 34 steps, 179°, then axis_tilt ~86°.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="partial">
+            <video controls playsinline preload="none" poster="media/partial-bottom-tip-c4-stand.jpg" src="media/partial-bottom-tip-c4-stand.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Bottom tip C4 — stand</h3>
+                <span class="badge badge-mid">partial</span>
+              </div>
+              <p>Survives 20s with low tilt (~2–4°) but only ~56° total spin. Numeric gate fails on ω-hold (success=0).</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="fail">
+            <video controls playsinline preload="none" poster="media/fail-tip-connect-tilt-cliff.jpg" src="media/fail-tip-connect-tilt-cliff.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Tip-connect tilt cliff (B2)</h3>
+                <span class="badge badge-bad">failure</span>
+              </div>
+              <p>Adaptive 45/45 rot–tilt mass hit targets; episodes still die on axis_tilt. Reward mass ≠ mechanical stability.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="fail">
+            <video controls playsinline preload="none" poster="media/fail-light-mass-s40-tilt.jpg" src="media/fail-light-mass-s40-tilt.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Light mass tip @s=40</h3>
+                <span class="badge badge-bad">failure</span>
+              </div>
+              <p>Interesting early gait (~70° rotate) then tip becomes under-damped / force-dominated → axis_tilt ~70°.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="fail">
+            <video controls playsinline preload="none" poster="media/fail-bottom-contact-support.jpg" src="media/fail-bottom-contact-support.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Contact support kill (C2)</h3>
+                <span class="badge badge-bad">failure</span>
+              </div>
+              <p>Hard 1s three-finger window. Losing multi-contact mid-episode terminates even if tip equality holds.</p>
+            </div>
+          </article>
+
+          <article class="clip" data-tags="fail">
+            <video controls playsinline preload="none" poster="media/fail-stabilizer-assist-cliff.jpg" src="media/fail-stabilizer-assist-cliff.mp4"></video>
+            <div class="clip-body">
+              <div class="clip-meta">
+                <h3>Stabilizer assist cliff</h3>
+                <span class="badge badge-bad">failure</span>
+              </div>
+              <p>Stage 2 with tip joint but no external axis torque. Classic transfer cliff versus Scale ≥0.10 parents.</p>
+            </div>
+          </article>
+          <article class="clip" data-tags="training">
+            <video controls playsinline preload="none" poster="media/cinematic-isaacgym.jpg" src="media/cinematic-isaacgym.mp4"></video>
+            <div class="clip-body"><div class="clip-meta"><h3>Parallel training</h3><span class="badge">training</span></div>
+              <p>Four Isaac Gym environments running in parallel. This is a training view, not an evaluation.</p></div>
+          </article>
+        </div>
+    </section>
+    <section id="findings" class="wrap notes">
+      <p class="label">Research notes</p>
+      <h2>What changed along the way?</h2>
+      <p class="lead">The early experiments below used different supports and success criteria. Keeping the tip in place still matters: the hand has not mastered free-object rotation.</p>
+      <details id="hand">
+        <summary>From a planar hand to a three-finger grasp</summary>
+        <div class="compare" style="margin-bottom: 1.25rem;">
+          <div class="panel bad">
+            <header>v1 — 9-DoF planar surrogate · rejected</header>
+            <img loading="lazy" src="media/hand_surrogate_45h.png" alt="9-DoF planar surrogate: two fingers on the rod, third finger hanging off-plane" />
+            <p>
+              Same 45° camera as v2. Reset forces 56.6 / 57.7 / <strong>0</strong> N.
+              Teleop and the 60k coverage search both fail to close a three-pad wrap.
+            </p>
+          </div>
+          <div class="panel ok">
+            <header>v2 — 12-DoF Allegro-like · adopted</header>
+            <img loading="lazy" src="media/hand_allegro_45h.png" alt="12-DoF Allegro-like index, middle, and thumb wrapping the rod" />
+            <p>
+              Reset forces 1.35 / 5.56 / 1.78 N. Three-contact occupancy is now a reset
+              property, not an exploration miracle. Same 12-DoF Allegro wrap as later training.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom: 1.25rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>v1 surrogate</th>
+                <th>v2 Allegro-like</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DoF / fingers</td>
+                <td>9-DoF, three planar chains</td>
+                <td class="ok">12-DoF index + middle + thumb</td>
+              </tr>
+              <tr>
+                <td>Teleop three-pad wrap</td>
+                <td class="bad">Cannot</td>
+                <td class="ok">Can</td>
+              </tr>
+              <tr>
+                <td>Coverage test</td>
+                <td class="bad">0 / 60,000 three-contact samples</td>
+                <td class="ok">50/50 three-contact reset audits</td>
+              </tr>
+              <tr>
+                <td>Finger-2 min gap</td>
+                <td class="bad">+66.7 mm</td>
+                <td class="ok">In contact</td>
+              </tr>
+
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details id="pipeline">
+        <summary>Early training stages</summary>
+        <div class="pipeline">
+          <div class="pipe-step">
+            <div class="pipe-id">00</div>
+            <div>
+              <strong>Hand geometry</strong>
+              <p>Teleop + 60k-config coverage: 9-DoF cannot three-touch. Adopt Allegro-like 12-DoF wrap, then flip the palm 180° about world X.</p>
+            </div>
+            <span class="badge badge-ok">adopted</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">01</div>
+            <div>
+              <strong>Geometry &amp; Stage 0</strong>
+              <p>Fix unreachable finger2; hanging tip + stabilizer → large rotation.</p>
+            </div>
+            <span class="badge badge-ok">worked</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">02</div>
+            <div>
+              <strong>Assist fade → Stage 2</strong>
+              <p>Stabilizer scale cliff ~0.10–0.08; tip-connect alone ≠ free object.</p>
+            </div>
+            <span class="badge badge-bad">cliff</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">03</div>
+            <div>
+              <strong>Arm A revolute (DexScrew-style)</strong>
+              <p>Shared obs + ω hold; strong A0/A1 policies.</p>
+            </div>
+            <span class="badge badge-ok">worked</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">04</div>
+            <div>
+              <strong>Arm B tip-connect + tilt</strong>
+              <p>Direct transfer / adaptive rot–tilt mass still axis_tilt death spiral.</p>
+            </div>
+            <span class="badge badge-bad">failed</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">05</div>
+            <div>
+              <strong>Mass–friction curriculum (top hang)</strong>
+              <p>s=40 tip fails survival; s=400 tip C4 success=1.0, two-finger gait.</p>
+            </div>
+            <span class="badge badge-ok">worked</span>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-id">06</div>
+            <div>
+              <strong>Bottom tip + 3-touch → free tip</strong>
+              <p>Revolute ok; hard tip stands; ω-hold missing; forced C5 free tip collapsed.</p>
+            </div>
+            <span class="badge badge-mid">partial</span>
+          </div>
+        </div>
+      </details>
+      <details id="ablations">
+        <summary>Ablation results</summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>Intervention</th>
+                <th>Outcome</th>
+                <th>Takeaway</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Is finger2 kinematically able to touch?</td>
+                <td>Reachability search on planar model</td>
+                <td class="bad">No (gap ≥66 mm)</td>
+                <td>Geometry before contact reward</td>
+              </tr>
+              <tr>
+                <td>Does spatial finger2 alone create 3-contact?</td>
+                <td>Retrain after DOF fix</td>
+                <td class="bad">Still 0% 3-contact</td>
+                <td>Reachability ≠ exploration basin</td>
+              </tr>
+              <tr>
+                <td>Hard 20-step contact gate from cold start?</td>
+                <td>Rolling +5 contact sum</td>
+                <td class="bad">All fails contact_support</td>
+                <td>Change init / curriculum first</td>
+              </tr>
+              <tr>
+                <td>Can Stage 0 learn big rotation?</td>
+                <td>Hanging tip + stabilizer</td>
+                <td class="ok">Yes (~0.9 SR / long runs)</td>
+                <td>Constraint + assist OK</td>
+              </tr>
+              <tr>
+                <td>Unconstrained PPO train forever?</td>
+                <td>1e9 steps, default ent_coef</td>
+                <td class="bad">std→1e18 / NaN</td>
+                <td>Clip entropy / early-stop peaks</td>
+              </tr>
+              <tr>
+                <td>Does stabilizer fade smoothly?</td>
+                <td>0.20 → 0.18 → 0</td>
+                <td class="bad">Sharp cliff</td>
+                <td>Measure assist dependence</td>
+              </tr>
+              <tr>
+                <td>Is Stage2 failure from mass rand?</td>
+                <td>Stab 0.12 + Stage2 rand</td>
+                <td class="ok">Transfers until ≤0.08</td>
+                <td>Assist cliff, not domain rand</td>
+              </tr>
+              <tr>
+                <td>More tilt penalty weight?</td>
+                <td>0.10 → 0.25</td>
+                <td class="bad">Still 20/20 tilt death</td>
+                <td>Larger penalty ≠ recovery skill</td>
+              </tr>
+              <tr>
+                <td>Revolute DexScrew recipe?</td>
+                <td>Arm A0 / A1</td>
+                <td class="ok">Strong ω gait</td>
+                <td>Keep as skill prior</td>
+              </tr>
+              <tr>
+                <td>Revolute → tip+tilt transfer?</td>
+                <td>B1 / B2 adaptive mass</td>
+                <td class="bad">drop=1, axis_tilt</td>
+                <td>Need heavier / softer tip path</td>
+              </tr>
+              <tr>
+                <td>Mass curriculum start s=40 tip?</td>
+                <td>C0 OK → C1 tip</td>
+                <td class="bad">ep_len~10–34, tilt</td>
+                <td>Mass alone ≠ tip survival</td>
+              </tr>
+              <tr>
+                <td>Start s=400 top tip?</td>
+                <td>Soft tilt kill 1.2 + VN eval</td>
+                <td class="ok">C4 success=1.0</td>
+                <td>Preferred path; 2-finger gait</td>
+              </tr>
+              <tr>
+                <td>Bottom tip without 3-touch?</td>
+                <td>Raised mount only</td>
+                <td class="bad">C1 collapses</td>
+                <td>Need contact shaping</td>
+              </tr>
+              <tr>
+                <td>Add dense contact + strip ω if &lt;3?</td>
+                <td>Bottom curriculum flags</td>
+                <td class="mid">Stand yes / ω-hold no</td>
+                <td>Support ≠ fast spin</td>
+              </tr>
+              <tr>
+                <td>Drop hard tip → tip-error reward (C5)?</td>
+                <td>Forced from C4 ckpt</td>
+                <td class="bad">6-step death</td>
+                <td>Need softer bridge / longer anneal</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details id="failures">
+        <summary>Failure modes</summary>
+        <div class="modes">
+          <div class="mode">
+            <div class="mode-tag">axis_tilt</div>
+            <div>
+              <h3>Orientation runaway under tip-connect</h3>
+              <p>Spherical tip equality leaves free orientation. Without hinge / stabilizer / enough inertia, axial twist couples into tip-over. Dominant Arm B / light-mass tip death.</p>
+            </div>
+          </div>
+          <div class="mode">
+            <div class="mode-tag">assist_cliff</div>
+            <div>
+              <h3>Nonlinear removal of axis torque</h3>
+              <p>Policies remain competent until stabilizer scale dips below ~0.10, then collapse. Intermediate checkpoints often beat <code>final_model</code>.</p>
+            </div>
+          </div>
+          <div class="mode">
+            <div class="mode-tag">contact_support</div>
+            <div>
+              <h3>Lost multi-finger window</h3>
+              <p>Hard rolling requirement for 3-contact (or bonus sum). Useful after a grasp exists; lethal from the wrong reset / during transfer stages.</p>
+            </div>
+          </div>
+          <div class="mode">
+            <div class="mode-tag">tip_error</div>
+            <div>
+              <h3>Free tip leaves the workspace</h3>
+              <p>C5: equality off + strong tip penalty still does not invent a fixed tip. Endpoint sails centimeters away; height terminations follow.</p>
+            </div>
+          </div>
+          <div class="mode">
+            <div class="mode-tag">std_blowup</div>
+            <div>
+              <h3>Long PPO entropy explosion</h3>
+              <p>Post-peak Stage 0 with default <code>ent_coef</code>: policy std → astronomical, NaN actions. Infrastructure finding, not task content.</p>
+            </div>
+          </div>
+          <div class="mode">
+            <div class="mode-tag">false_gate</div>
+            <div>
+              <h3>Eval without VecNormalize</h3>
+              <p>Curriculum thought top-hang tip failed until VN was loaded. Always treat metrics + videos as a pair.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top: 1.25rem;">
+          <strong>What this is not.</strong>
+          DexScrew’s published real-world finishes use revolute sim skill + tactile BC—not free-object PPO alone.
+          Our tip-connect successes should be read as constrained skill learning, not solved freestanding in-hand rotation.
+        </div>
+      </details>
+      <details id="open">
+        <summary>Open questions</summary>
+        <p>Can the hand keep turning as the tip constraint softens? Can it recover from a sideways tilt before it loses contact? And can a mass estimate improve control without amplifying momentary errors?</p>
+      </details>
+    </section>
+  </main>
+  <footer class="wrap"><span>DexTwist · MuJoCo &amp; PPO</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

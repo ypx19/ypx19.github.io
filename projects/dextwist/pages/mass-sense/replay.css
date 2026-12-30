@@ -1,0 +1,90 @@
+#mass-sense {
+  --trace: #73e2c7;
+  --truth: #ffb552;
+  --secondary: #afbfce;
+}
+.sense-label {
+  color: var(--trace);
+  font: 500 .81rem "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin: 0 0 .6rem;
+}
+.sense-story { color: var(--secondary); max-width: 81ch; margin: .6rem 0 1.25rem; }
+.sense-story b { color: var(--ink); }
+.sense-player {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 1.6rem auto;
+}
+.sense-film { position: relative; display: grid; place-items: center; background: black; }
+.sense-film video { display: block; width: 100%; aspect-ratio: 1; }
+.sense-film span {
+  position: absolute;
+  left: 1.25rem;
+  bottom: 1rem;
+  color: var(--secondary);
+  font: .8rem "IBM Plex Mono", monospace;
+}
+.sense-panel { padding: clamp(1rem, 2.5vw, 2rem); font-size: .9rem; }
+.sense-switch { display: grid; grid-template-columns: repeat(4, 1fr); gap: .45rem; }
+.sense-panel button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg-soft);
+  border: 1px solid #445364;
+  border-radius: .5rem;
+  cursor: pointer;
+  min-height: 44px;
+  padding: .35rem;
+}
+.sense-panel button:hover:not(:disabled) { border-color: var(--trace); }
+.sense-panel button[aria-pressed="true"] {
+  color: var(--truth);
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+.sense-panel button:disabled, .sense-panel input:disabled { opacity: .6; cursor: wait; }
+.sense-panel :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.sense-numbers {
+  display: flex;
+  gap: 16%;
+  margin: 1.15rem 0 .4rem;
+  color: var(--secondary);
+}
+.sense-numbers strong {
+  display: block;
+  font: 500 clamp(1.85rem, 3.4vw, 2.6rem) "IBM Plex Mono", monospace;
+  color: var(--trace);
+}
+#sense-true { color: var(--truth); }
+.sense-panel canvas { width: 100%; height: 150px; display: block; }
+.sense-controls {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5rem minmax(0, 1fr) 4.4rem;
+  gap: .8rem;
+  margin: .5rem 0 .8rem;
+}
+#sense-play { color: var(--bg); background: var(--trace); font-weight: 600; }
+#sense-play:hover:not(:disabled) { background: #9ff5e0; }
+.sense-controls input { margin: 0; width: 100%; height: 36px; cursor: pointer; accent-color: var(--trace); }
+#sense-time { text-align: right; font: .88rem "IBM Plex Mono", monospace; }
+#sense-status { margin: 0; color: var(--secondary); }
+#sense-dip { color: var(--truth); background: transparent; border: none; padding: 0; text-align: left; }
+#sense-dip:hover { text-decoration: underline; }
+#mass-sense details { max-width: 82ch; color: var(--secondary); }
+#mass-sense summary { color: var(--accent); cursor: pointer; }
+@media (max-width: 760px) {
+  .sense-player { grid-template-columns: 100%; }
+  .sense-film video { width: min(100%, 36svh); }
+  .sense-film span { font-size: .7rem; left: .65rem; bottom: .45rem; }
+  .sense-panel { padding: .9rem; }
+  .sense-numbers { margin: .7rem 0 0; }
+  .sense-panel canvas { height: 124px; }
+  .sense-controls { grid-template-columns: 4.2rem minmax(0, 1fr) 4.3rem; gap: .45rem; }
+}
